@@ -126,4 +126,4 @@ crpa {
 }
 far_field { axis = "+z" }
 
-view { gain = 30, distance = 2.3, yaw = -90, pitch = 18, steps_per_frame = 8 }
+view { gain = 30, distance = 2.3, yaw = -90, pitch = 18, steps_per_frame = 4 }

@@ -90,4 +90,4 @@ if term == "dipole" then
 end
 if pulse then sweep { frequencies = {0.6 * f0, 1.4 * f0}, points = 161 } end
 
-view { gain = 10, distance = 2.0, yaw = -90, pitch = 12, steps_per_frame = 8, metal_opacity = 0.08 }
+view { gain = 10, distance = 2.0, yaw = -90, pitch = 12, steps_per_frame = 4, metal_opacity = 0.08 }
