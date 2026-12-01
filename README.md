@@ -59,7 +59,7 @@ far_field {}
 | Instruments | `probe`, `flux_plane`, `flux_box`, `far_field` (radiation pattern, directivity in dBi, beamwidth, front/back) and `sweep` (port impedance vs frequency), each with optional CSV logging |
 | Interactivity | `param{}` binds keys to values. The script is re-run when a key is pressed, keeping the fields when only sources changed. Saving the file hot-reloads it. |
 
-The full reference, covering units, every key, the material table, accuracy guidelines and limitations, is in **[docs/SCRIPTING.md](docs/SCRIPTING.md)**.
+The full reference, covering units, every key, the material table, accuracy guidelines and limitations, is in **[docs/SCRIPTING.md](docs/SCRIPTING.md)**. How the solver works, from Maxwell's equations to the update equations on the GPU, with its assumptions and limitations, is in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
 
 **Validation scenes** in [scenes/validation/](scenes/validation/) use idealized sources that can't be built but have exact textbook answers, to check the solver: `EM_Lab --script validation/hertzian_dipole`.
 
@@ -168,6 +168,8 @@ shaders/
 scenes/               Bundled Lua scenes (scenes/validation/: idealized analytic checks)
 docs/SCRIPTING.md     Scripting reference
 docs/UNITS.md         Normalized units and conversion to SI
+docs/METHODOLOGY.md   How the solver works: FDTD from Maxwell's equations, assumptions, limitations
+docs/figures/         Figures for METHODOLOGY.md (make_figures.py regenerates them)
 external/glad         GLAD 0.1.36 loader, OpenGL 4.6 Core (generated)
 ```
 
