@@ -8,6 +8,7 @@
 
 #include "Camera.hpp"
 #include "Environment.hpp"
+#include "Frequency.hpp"
 #include "GLUtils.hpp"
 #include "GpuSelection.hpp"
 #include "Instruments.hpp"
@@ -525,10 +526,11 @@ void Application::applyScene(ScriptResult&& result, bool newScene) {
         std::printf("\n=== %s ===  (%s)\n", env.name.c_str(), m_scriptPath.filename().string().c_str());
         if (!env.description.empty()) std::printf("%s\n", env.description.c_str());
         std::printf("Grid %dx%dx%d (%.1f M cells, %.0f MB GPU), dt = %.3f, PML %d, lambda_ref = %.1f cells "
-                    "(%.4g GHz at %.3g mm cells), %zu source term(s)\n",
+                    "(%s at %.3g mm cells), %zu source term(s)\n",
                     s.x, s.y, s.z, static_cast<double>(s.x) * s.y * s.z * 1e-6,
                     static_cast<double>(grid.gpuMemoryBytes()) / (1 << 20), grid.dt(), grid.config().pmlThickness,
-                    env.referenceWavelength, 299792458.0 / (env.referenceWavelength * env.cellSize) * 1e-9,
+                    env.referenceWavelength,
+                    formatFrequency(299792458.0 / (env.referenceWavelength * env.cellSize)).c_str(),
                     env.cellSize * 1e3, grid.sources().size());
         printParams();
         if (m_gpu->instruments.empty()) std::printf("%s\n", Instruments::kNoInstrumentsHint);
@@ -880,8 +882,8 @@ void Application::drawScenePanel() {
     ImGui::TextColored(dim, "grid %dx%dx%d (%.1f M cells, %.0f MB), %.3g mm cells", s.x, s.y, s.z,
                        static_cast<double>(s.x) * s.y * s.z * 1e-6, static_cast<double>(grid.gpuMemoryBytes()) / (1 << 20),
                        m_cellSize * 1e3);
-    ImGui::TextColored(dim, "reference wavelength %.1f cells = %.4g GHz", m_referenceWavelength,
-                       299792458.0 / (m_referenceWavelength * m_cellSize) * 1e-9);
+    ImGui::TextColored(dim, "reference wavelength %.1f cells = %s", m_referenceWavelength,
+                       formatFrequency(299792458.0 / (m_referenceWavelength * m_cellSize)).c_str());
 
     ImGui::Separator();
     ImGui::Text("t = %.1f  (%.1f periods)   %.0f fps", grid.time(), grid.time() / std::max(m_referenceWavelength, 1.0f), m_fps);

@@ -1,4 +1,5 @@
 #include "Instruments.hpp"
+#include "Frequency.hpp"
 #include "SimulationGrid.hpp"
 
 #include <glm/gtc/constants.hpp>
@@ -327,7 +328,7 @@ void Instruments::printPorts(const SimulationGrid& grid, size_t maxLines) const 
     if (m_ports.sweeping()) {
         const SweepResult& sw = m_ports.sweep();
         const double cell = m_ports.cellSize();
-        auto ghz = [cell](double wl) { return 299792458.0 / (wl * cell) * 1e-9; };
+        auto hz = [cell](double wl) { return 299792458.0 / (wl * cell); };
         if (!sw.valid) {
             std::printf("    sweep: recording the pulse response...\n");
         } else {
@@ -336,12 +337,12 @@ void Instruments::printPorts(const SimulationGrid& grid, size_t maxLines) const 
             for (size_t i = 0; i < sw.ports.size() && i < maxLines; ++i) {
                 const PortSweep& ps = sw.ports[i];
                 const SweepPoint& b = ps.points[ps.best];
-                std::printf("    sweep %-12s best match %.4f GHz (lambda %.2f cells): S11 %.1f dB, VSWR %.2f, Z = %.1f %+.1fj ohm",
-                            ports[i].name.c_str(), ghz(ps.bestWavelength), ps.bestWavelength, b.s11Db, b.vswr,
-                            b.zOhm.real(), b.zOhm.imag());
+                std::printf("    sweep %-12s best match %s (lambda %.2f cells): S11 %.1f dB, VSWR %.2f, Z = %.1f %+.1fj ohm",
+                            ports[i].name.c_str(), formatFrequency(hz(ps.bestWavelength), 5).c_str(), ps.bestWavelength,
+                            b.s11Db, b.vswr, b.zOhm.real(), b.zOhm.imag());
                 if (ps.hasBand) {
-                    const double f0 = ghz(ps.bestWavelength), fl = ghz(ps.bandLowWavelength), fh = ghz(ps.bandHighWavelength);
-                    std::printf(" | -10 dB band %.4f-%.4f GHz (%.1f%%)", fl, fh, 100.0 * (fh - fl) / f0);
+                    const double f0 = hz(ps.bestWavelength), fl = hz(ps.bandLowWavelength), fh = hz(ps.bandHighWavelength);
+                    std::printf(" | -10 dB band %s (%.1f%%)", formatFrequencyRange(fl, fh, 5).c_str(), 100.0 * (fh - fl) / f0);
                 } else {
                     std::printf(" | never below -10 dB in the sweep");
                 }

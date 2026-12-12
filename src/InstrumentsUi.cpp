@@ -3,6 +3,7 @@
 // interval, plus plot windows for the frequency sweep and the radiation pattern.
 
 #include "Instruments.hpp"
+#include "Frequency.hpp"
 #include "SimulationGrid.hpp"
 #include "Ui.hpp"
 
@@ -289,7 +290,7 @@ void Instruments::drawReadouts(ImFont* mono, float refreshSeconds) {
                                settled ? " (settled)" : (sw.full ? " (buffer full: approximate)" : " (still ringing: settling)"));
             tooltip("The Fourier transform is exact once the antenna has stopped ringing (below 1e-3 of the peak).");
             const double cellSize = m_ports.cellSize();
-            auto ghz = [cellSize](double wl) { return kC0 / (wl * cellSize) * 1e-9; };
+            auto hz = [cellSize](double wl) { return kC0 / (wl * cellSize); };
             if (ImGui::BeginTable("sweep", 5, kTableFlags)) {
                 headers({{"Port", ""},
                          {"best match", "Frequency of the lowest S11"},
@@ -302,13 +303,13 @@ void Instruments::drawReadouts(ImFont* mono, float refreshSeconds) {
                     const SweepPoint& b = ps.points[ps.best];
                     ImGui::TableNextRow();
                     cell("%s", ports[i].name.c_str());
-                    cell("%.4f GHz", ghz(ps.bestWavelength));
+                    cell("%s", formatFrequency(hz(ps.bestWavelength), 5).c_str());
                     ImGui::TableNextColumn();
                     ImGui::TextColored(vswrColor(b.vswr), "%.1f dB / %.2f", b.s11Db, b.vswr);
                     cell("%.1f %+.1fj", b.zOhm.real(), b.zOhm.imag());
                     if (ps.hasBand) {
-                        const double f0 = ghz(ps.bestWavelength), fl = ghz(ps.bandLowWavelength), fh = ghz(ps.bandHighWavelength);
-                        cell("%.3f - %.3f GHz (%.1f %%)", fl, fh, 100.0 * (fh - fl) / f0);
+                        const double f0 = hz(ps.bestWavelength), fl = hz(ps.bandLowWavelength), fh = hz(ps.bandHighWavelength);
+                        cell("%s (%.1f %%)", formatFrequencyRange(fl, fh).c_str(), 100.0 * (fh - fl) / f0);
                     } else {
                         cellColored(kBad, "never below -10 dB");
                     }
@@ -366,9 +367,15 @@ void Instruments::drawSweepPlot() {
         return;
     }
     const double cellSize = m_ports.cellSize();
-    auto ghz = [cellSize](double wl) { return kC0 / (wl * cellSize) * 1e-9; };
+    double topHz = 0.0; // the axis unit follows the highest swept frequency
+    for (const PortSweep& ps : sw.ports)
+        for (const SweepPoint& pt : ps.points) topHz = std::max(topHz, kC0 / (pt.wavelength * cellSize));
+    const FrequencyUnit unit = frequencyUnit(topHz);
+    auto fu = [cellSize, unit](double wl) { return kC0 / (wl * cellSize) * unit.scale; }; // in `unit`
+    char axisLabel[32];
+    std::snprintf(axisLabel, sizeof(axisLabel), "frequency (%s)", unit.name);
     const auto& ports = m_ports.ports();
-    const double designGhz = ghz(ports.front().wavelength);
+    const double designF = fu(ports.front().wavelength);
 
     // Per-port curves (frequency ascending).
     const size_t np = std::min<size_t>(sw.ports.size(), 4);
@@ -376,7 +383,7 @@ void Instruments::drawSweepPlot() {
     double minS11 = 0.0, maxVswr = 1.0, zMin = 0.0, zMax = 0.0;
     for (size_t p = 0; p < np; ++p)
         for (const SweepPoint& pt : sw.ports[p].points) {
-            f[p].push_back(ghz(pt.wavelength));
+            f[p].push_back(fu(pt.wavelength));
             s11[p].push_back(pt.s11Db);
             vswr[p].push_back(std::min(pt.vswr, 50.0));
             r[p].push_back(pt.zOhm.real());
@@ -390,16 +397,16 @@ void Instruments::drawSweepPlot() {
 
     auto bandAndMarkers = [&](bool annotate, double yAnnot) {
         // Design (source) frequency and the -10 dB band of the first port.
-        if (designGhz >= fLo && designGhz <= fHi) {
+        if (designF >= fLo && designF <= fHi) {
             ImPlotSpec spec;
             spec.LineColor = ImVec4(0.45f, 0.95f, 0.55f, 0.8f);
             spec.Flags = ImPlotItemFlags_NoLegend;
-            ImPlot::PlotInfLines("design", &designGhz, 1, spec);
-            ImPlot::TagX(designGhz, ImVec4(0.3f, 0.6f, 0.35f, 1.0f), "%.3f", designGhz);
+            ImPlot::PlotInfLines("design", &designF, 1, spec);
+            ImPlot::TagX(designF, ImVec4(0.3f, 0.6f, 0.35f, 1.0f), "%.4g", designF);
         }
         const PortSweep& ps = sw.ports[0];
         if (ps.hasBand) {
-            const double band[2] = {ghz(ps.bandLowWavelength), ghz(ps.bandHighWavelength)};
+            const double band[2] = {fu(ps.bandLowWavelength), fu(ps.bandHighWavelength)};
             ImPlotSpec spec;
             spec.LineColor = ImVec4(0.7f, 0.75f, 0.85f, 0.45f);
             spec.Flags = ImPlotItemFlags_NoLegend;
@@ -407,9 +414,9 @@ void Instruments::drawSweepPlot() {
         }
         if (annotate) {
             const SweepPoint& b = ps.points[ps.best];
-            ImPlot::Annotation(ghz(ps.bestWavelength), yAnnot, ImVec4(0.15f, 0.17f, 0.22f, 0.9f), ImVec2(12, -12), true,
-                               "%.3f GHz\nS11 %.1f dB, VSWR %.2f\nZ %.1f %+.1fj ohm", ghz(ps.bestWavelength), b.s11Db, b.vswr,
-                               b.zOhm.real(), b.zOhm.imag());
+            ImPlot::Annotation(fu(ps.bestWavelength), yAnnot, ImVec4(0.15f, 0.17f, 0.22f, 0.9f), ImVec2(12, -12), true,
+                               "%.4g %s\nS11 %.1f dB, VSWR %.2f\nZ %.1f %+.1fj ohm", fu(ps.bestWavelength), unit.name, b.s11Db,
+                               b.vswr, b.zOhm.real(), b.zOhm.imag());
         }
     };
 
@@ -417,7 +424,7 @@ void Instruments::drawSweepPlot() {
         const ImVec2 plotSize(-1.0f, -1.0f);
         if (ImGui::BeginTabItem("S11")) {
             if (ImPlot::BeginPlot("##s11", plotSize)) {
-                ImPlot::SetupAxes("frequency (GHz)", "S11 (dB)");
+                ImPlot::SetupAxes(axisLabel, "S11 (dB)");
                 ImPlot::SetupAxisLimits(ImAxis_X1, fLo, fHi, ImPlotCond_Always);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, std::min(-30.0, std::floor(minS11 / 5.0) * 5.0 - 2.0), 1.0, ImPlotCond_Always);
                 ImPlot::SetupLegend(ImPlotLocation_SouthEast);
@@ -440,7 +447,7 @@ void Instruments::drawSweepPlot() {
         }
         if (ImGui::BeginTabItem("VSWR")) {
             if (ImPlot::BeginPlot("##vswr", plotSize)) {
-                ImPlot::SetupAxes("frequency (GHz)", "VSWR");
+                ImPlot::SetupAxes(axisLabel, "VSWR");
                 ImPlot::SetupAxisLimits(ImAxis_X1, fLo, fHi, ImPlotCond_Always);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, 1.0, std::min(std::max(maxVswr, 3.0), 10.0), ImPlotCond_Always);
                 ImPlot::SetupLegend(ImPlotLocation_NorthEast);
@@ -462,7 +469,7 @@ void Instruments::drawSweepPlot() {
         }
         if (ImGui::BeginTabItem("Impedance")) {
             if (ImPlot::BeginPlot("##z", plotSize)) {
-                ImPlot::SetupAxes("frequency (GHz)", "ohm");
+                ImPlot::SetupAxes(axisLabel, "ohm");
                 ImPlot::SetupAxisLimits(ImAxis_X1, fLo, fHi, ImPlotCond_Always);
                 const double lo = std::max(zMin, -400.0), hi = std::min(zMax, 600.0);
                 ImPlot::SetupAxisLimits(ImAxis_Y1, lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo), ImPlotCond_Always);

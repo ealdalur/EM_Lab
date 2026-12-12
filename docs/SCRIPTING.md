@@ -417,7 +417,7 @@ sweep    { frequencies = {1.9e9, 2.9e9}, points = 201, log = "s11.csv" }
 How it works: every time step the GPU records each port's gap voltage and current. Their Fourier transforms (double precision, on the CPU) give Z(f) = V(f)/I(f), exactly as a network analyser does with a time-domain pulse. Because the pulse spectrum cancels in the ratio, its exact shape doesn't matter, as long as it carries energy across the band. A Gaussian pulse of `pulse_width` τ periods has a spectrum that falls to 1/e at f₀ ± f₀/(π τ); for example, 0.4 gives about ±80%.
 
 What you see:
-- **Plot.** The **Frequency sweep** window has three tabs: S11 (dB), VSWR and impedance (R and X) against frequency in GHz. It marks the −10 dB line, the source (design) frequency, the −10 dB band edges and the best match (frequency, S11, VSWR, Z). It shows up to four ports.
+- **Plot.** The **Frequency sweep** window has three tabs: S11 (dB), VSWR and impedance (R and X) against frequency, in Hz, kHz, MHz, GHz or THz to suit the band. It marks the −10 dB line, the source (design) frequency, the −10 dB band edges and the best match (frequency, S11, VSWR, Z). It shows up to four ports.
 - **Readouts.** The **Instruments** window lists, for each port, the best match (frequency, S11, VSWR, Z) and the −10 dB bandwidth (VSWR < 1.92). The single-frequency port readings are hidden; with a pulse they would be meaningless. **P** prints the same to the console.
 
 ```

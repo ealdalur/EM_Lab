@@ -69,6 +69,7 @@ set(EMLAB_HEADERS
   src/Radar.hpp
   src/Crpa.hpp
   src/Coax.hpp
+  src/Frequency.hpp
 )
 
 set(EMLAB_SHADERS
